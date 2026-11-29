@@ -729,6 +729,27 @@ class TestV2UploadAgentRun:
 
         assert out == failed
         assert "description" not in mock_client._make_request.call_args[1]["json"]
+        assert "tags" not in mock_client._make_request.call_args[1]["json"]
+
+    @patch("md_python.uploads.requests.put")
+    def test_sends_tags(self, mock_put, uploads, mock_client, files):
+        mock_put.return_value = Mock(status_code=200)
+        mock_client._make_request.side_effect = [
+            self._created(),
+            self._response(200, {"status": "SUCCEEDED"}),
+        ]
+
+        uploads.run_upload_agent(
+            name="n",
+            file_location=files,
+            filenames=["report.pg_matrix.tsv", "report.log.txt"],
+            tags=["plasma", "dia"],
+        )
+
+        assert mock_client._make_request.call_args[1]["json"]["tags"] == [
+            "plasma",
+            "dia",
+        ]
 
     @pytest.mark.parametrize("status_code", [400, 404])
     def test_create_error_raises(self, uploads, mock_client, files, status_code):

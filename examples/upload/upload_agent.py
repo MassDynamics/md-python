@@ -30,6 +30,7 @@ def upload_agent_example(file_location: str, filenames: list[str]):
         file_location=file_location,
         filenames=filenames,
         description="DIA-NN run of 12 plasma samples, treated vs control",
+        tags=["plasma"],  # names of existing tags
     )
 
     if result["status"] == "SUCCEEDED":

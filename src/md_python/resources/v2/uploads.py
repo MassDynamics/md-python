@@ -177,6 +177,7 @@ class Uploads:
         file_location: str,
         filenames: List[str],
         description: Optional[str] = None,
+        tags: Optional[List[str]] = None,
         timeout: float = UPLOAD_AGENT_TIMEOUT_S,
     ) -> Dict[str, Any]:
         """Upload local files and have the AI upload agent create the upload.
@@ -192,6 +193,7 @@ class Uploads:
             file_location: Local directory containing the files.
             filenames: Bare, unique names of the files in ``file_location``.
             description: Optional notes about the data, passed to the agent.
+            tags: Optional names of existing tags to apply to the upload.
             timeout: Seconds to wait for the agent once the files are uploaded.
 
         Returns:
@@ -241,6 +243,8 @@ class Uploads:
         }
         if description is not None:
             payload["description"] = description
+        if tags is not None:
+            payload["tags"] = tags
 
         response = self._client._make_request(
             method="PUT",

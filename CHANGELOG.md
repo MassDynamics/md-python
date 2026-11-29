@@ -5,6 +5,11 @@ All notable changes to `md-python` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project loosely adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.2]
+
+- `client.uploads.run_upload_agent` now accepts `tags` (names of existing tags) to apply to the upload.
+
+
 ## [0.4.1]
 
 - `client.uploads.run_upload_agent` now uploads local files via the upload agent run API; added an upload agent example.
