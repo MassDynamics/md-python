@@ -24,7 +24,8 @@ def upload_agent_example(file_location: str, filenames: list[str]):
         api_token=os.getenv("MD_AUTH_TOKEN"), base_url=os.getenv("MD_BASE_URL")
     )
 
-    # Uploads the files, then waits for the agent (this can take several minutes)
+    # Uploads the files, queues the agent, then polls until it finishes (this can
+    # take several minutes)
     result = client.uploads.run_upload_agent(
         name="My agent upload",
         file_location=file_location,

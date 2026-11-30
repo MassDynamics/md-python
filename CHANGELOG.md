@@ -5,6 +5,11 @@ All notable changes to `md-python` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project loosely adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0]
+
+- `client.uploads.run_upload_agent` supports the asynchronous upload agent API: completing the upload now returns 202 and the client polls `GET /uploads/upload_agent_run/:id` (202 while queued or running, 200 with the result) until the run finishes. `timeout` is now the total seconds to wait (default 1 hour, raises `TimeoutError`) and a new `poll_s` sets the polling interval (default 15 seconds).
+
+
 ## [0.4.2]
 
 - `client.uploads.run_upload_agent` now accepts `tags` (names of existing tags) to apply to the upload.

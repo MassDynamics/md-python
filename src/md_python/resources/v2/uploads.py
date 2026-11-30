@@ -35,9 +35,11 @@ ALLOWED_UPLOAD_SOURCES: frozenset[str] = frozenset(
 )
 
 
-# The upload agent call blocks until the agent finishes (the server allows up
-# to 15 minutes), so the client waits a little longer than that.
-UPLOAD_AGENT_TIMEOUT_S = 16 * 60
+# The upload agent runs asynchronously: completing the upload queues it (202)
+# and the client polls the run until it finishes. The server suggests polling
+# about every 15 seconds and giving up after an hour.
+UPLOAD_AGENT_TIMEOUT_S = 60 * 60
+UPLOAD_AGENT_POLL_S = 15
 
 
 class Uploads:
@@ -179,13 +181,14 @@ class Uploads:
         description: Optional[str] = None,
         tags: Optional[List[str]] = None,
         timeout: float = UPLOAD_AGENT_TIMEOUT_S,
+        poll_s: float = UPLOAD_AGENT_POLL_S,
     ) -> Dict[str, Any]:
         """Upload local files and have the AI upload agent create the upload.
 
         The agent inspects the files, works out the source and experiment
         design, creates the upload and starts its workflow as the calling
-        user. This uploads the files, then blocks until the agent finishes,
-        which can take several minutes. Requires the ``upload_agent`` feature
+        user. This uploads the files and queues the agent (202), then polls the
+        run until the agent finishes, which can take several minutes. Requires the ``upload_agent`` feature
         flag; without it the server answers 404.
 
         Args:
@@ -194,7 +197,9 @@ class Uploads:
             filenames: Bare, unique names of the files in ``file_location``.
             description: Optional notes about the data, passed to the agent.
             tags: Optional names of existing tags to apply to the upload.
-            timeout: Seconds to wait for the agent once the files are uploaded.
+            timeout: Seconds to wait for the agent to finish once the files
+                are uploaded; raises ``TimeoutError`` if it has not.
+            poll_s: Seconds between checks of the run's status.
 
         Returns:
             The agent's result: ``id`` (the run id), ``status`` ("SUCCEEDED"
@@ -246,19 +251,29 @@ class Uploads:
         if tags is not None:
             payload["tags"] = tags
 
+        endpoint = f"/uploads/upload_agent_run/{run_id}"
         response = self._client._make_request(
             method="PUT",
-            endpoint=f"/uploads/upload_agent_run/{run_id}",
+            endpoint=endpoint,
             json=payload,
             headers={"Content-Type": "application/json"},
-            timeout=timeout,
         )
-        if response.status_code == 200:
-            result: Dict[str, Any] = response.json()
-            return result
-        raise Exception(
-            f"Failed to run upload agent {run_id}: {response.status_code} - {response.text}"
-        )
+        deadline = time.monotonic() + timeout
+        while True:
+            if response.status_code == 200:
+                result: Dict[str, Any] = response.json()
+                return result
+            if response.status_code != 202:
+                raise Exception(
+                    f"Failed to run upload agent {run_id}: {response.status_code} - {response.text}"
+                )
+            # 202: queued or running; check again until it finishes
+            if time.monotonic() + poll_s > deadline:
+                raise TimeoutError(
+                    f"Upload agent run {run_id} did not finish within {timeout}s"
+                )
+            time.sleep(poll_s)
+            response = self._client._make_request(method="GET", endpoint=endpoint)
 
     def get_by_id(self, upload_id: str) -> Optional[Upload]:
         """Get an upload by its ID"""

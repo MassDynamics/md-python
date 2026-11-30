@@ -674,7 +674,6 @@ class TestV2UploadAgentRun:
             "filenames": ["report.pg_matrix.tsv", "report.log.txt"],
             "description": "Some notes",
         }
-        assert finish[1]["timeout"] > 15 * 60
 
     @patch("md_python.uploads.requests.put")
     def test_completes_multipart_files_with_put(
@@ -750,6 +749,67 @@ class TestV2UploadAgentRun:
             "plasma",
             "dia",
         ]
+
+    @patch("md_python.resources.v2.uploads.time.sleep")
+    @patch("md_python.uploads.requests.put")
+    def test_polls_while_queued_until_finished(
+        self, mock_put, mock_sleep, uploads, mock_client, files
+    ):
+        mock_put.return_value = Mock(status_code=200)
+        done = {"id": self.RUN_ID, "status": "SUCCEEDED", "upload_id": "upload-1"}
+        mock_client._make_request.side_effect = [
+            self._created(),
+            self._response(202, {"status": "QUEUED"}),
+            self._response(202, {"status": "RUNNING"}),
+            self._response(200, done),
+        ]
+
+        out = uploads.run_upload_agent(
+            name="n",
+            file_location=files,
+            filenames=["report.pg_matrix.tsv", "report.log.txt"],
+            poll_s=7,
+        )
+
+        assert out == done
+        calls = mock_client._make_request.call_args_list
+        assert [c[1]["method"] for c in calls] == ["POST", "PUT", "GET", "GET"]
+        assert calls[2][1]["endpoint"] == f"/uploads/upload_agent_run/{self.RUN_ID}"
+        assert [c[0][0] for c in mock_sleep.call_args_list] == [7, 7]
+
+    @patch("md_python.resources.v2.uploads.time.sleep")
+    @patch("md_python.uploads.requests.put")
+    def test_polling_times_out(self, mock_put, mock_sleep, uploads, mock_client, files):
+        mock_put.return_value = Mock(status_code=200)
+        mock_client._make_request.side_effect = [
+            self._created(),
+            self._response(202, {"status": "QUEUED"}),
+        ] + [self._response(202, {"status": "RUNNING"})] * 10
+
+        with pytest.raises(TimeoutError, match=self.RUN_ID):
+            uploads.run_upload_agent(
+                name="n",
+                file_location=files,
+                filenames=["report.pg_matrix.tsv", "report.log.txt"],
+                timeout=0,
+            )
+
+    @patch("md_python.resources.v2.uploads.time.sleep")
+    @patch("md_python.uploads.requests.put")
+    def test_poll_error_raises(self, mock_put, mock_sleep, uploads, mock_client, files):
+        mock_put.return_value = Mock(status_code=200)
+        mock_client._make_request.side_effect = [
+            self._created(),
+            self._response(202, {"status": "QUEUED"}),
+            self._response(503, text="nope"),
+        ]
+
+        with pytest.raises(Exception, match="503 - nope"):
+            uploads.run_upload_agent(
+                name="n",
+                file_location=files,
+                filenames=["report.pg_matrix.tsv", "report.log.txt"],
+            )
 
     @pytest.mark.parametrize("status_code", [400, 404])
     def test_create_error_raises(self, uploads, mock_client, files, status_code):
