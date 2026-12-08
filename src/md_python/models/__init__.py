@@ -18,7 +18,7 @@ from .pagination import Page, Pagination
 from .project import Project
 from .reference_data import ReferenceDataFile
 from .registered_module import RegisteredModule
-from .upload import Upload
+from .upload import CREATED_VIA_API, AiCreatedVia, CreatedVia, Upload
 from .visualisation import PlotlyVisualisation, VisualisationPending
 from .workspace import Tab, TabModule, Workspace
 
@@ -28,6 +28,9 @@ __all__ = [
     "Experiment",
     "Job",
     "Upload",
+    "CREATED_VIA_API",
+    "CreatedVia",
+    "AiCreatedVia",
     "Project",
     "Dataset",
     "DatasetState",

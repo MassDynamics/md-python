@@ -1,6 +1,7 @@
 from unittest.mock import Mock, patch
 
 import pytest
+from pydantic import ValidationError
 
 from md_python.client_v2 import MDClientV2
 from md_python.models import Dataset, ExperimentDesign, SampleMetadata, Upload
@@ -123,6 +124,75 @@ class TestV2Uploads:
 
         payload = mock_client._make_request.call_args[1]["json"]
         assert "tags" not in payload
+
+    def _create_and_get_payload(self, uploads, mock_client, **upload_kwargs):
+        upload = Upload(
+            name="An Upload",
+            source="maxquant",
+            s3_bucket="my-bucket",
+            filenames=["a.txt"],
+            sample_metadata=METADATA,
+            **upload_kwargs,
+        )
+
+        mock_response = Mock()
+        mock_response.status_code = 201
+        mock_response.json.return_value = {"id": "upload-123"}
+        mock_client._make_request.return_value = mock_response
+
+        uploads.create(upload)
+
+        return mock_client._make_request.call_args[1]["json"]
+
+    def test_create_sends_created_via_api_by_default(self, uploads, mock_client):
+        payload = self._create_and_get_payload(uploads, mock_client)
+
+        assert payload["created_via"] == "api"
+
+    @pytest.mark.parametrize(
+        "created_via",
+        ["api", "ai-other-agent", "ai-agent-2"],
+    )
+    def test_create_sends_the_given_created_via(
+        self, uploads, mock_client, created_via
+    ):
+        payload = self._create_and_get_payload(
+            uploads, mock_client, created_via=created_via
+        )
+
+        assert payload["created_via"] == created_via
+
+    @pytest.mark.parametrize(
+        "created_via",
+        [
+            "other-agent",
+            "ai-",
+            "AI-Agent",
+            "ai-my_agent",
+            "ai-my agent",
+            "web",
+            "ai-" + "a" * 98,
+        ],
+    )
+    def test_upload_rejects_a_bad_created_via(self, created_via):
+        """CreatedVia is checked when the Upload is built, before anything is sent."""
+        with pytest.raises(ValidationError, match="created_via"):
+            Upload(name="x", source="maxquant", created_via=created_via)
+
+    def test_upload_from_json_parses_created_via(self):
+        upload = Upload.from_json(
+            {
+                "name": "x",
+                "source": "maxquant",
+                "created_via": "ai-other-agent",
+            }
+        )
+        assert upload.created_via == "ai-other-agent"
+        assert "Created Via: ai-other-agent" in str(upload)
+
+    def test_upload_from_json_without_created_via(self):
+        upload = Upload.from_json({"name": "x", "source": "maxquant"})
+        assert upload.created_via is None
 
     def test_upload_from_json_parses_tags(self):
         upload = Upload.from_json(

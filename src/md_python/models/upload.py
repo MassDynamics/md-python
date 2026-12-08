@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from uuid import UUID
 
+from pydantic import StringConstraints
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from .dataset import Dataset
@@ -27,6 +28,20 @@ class LabellingMethod(StrEnum):
 
     lfq = "lfq"  # label-free
     tmt = "tmt"  # TMT
+
+
+CREATED_VIA_API = "api"
+
+# created_via for an upload an AI agent creates: "ai-" followed by the agent's name in lowercase
+# letters, digits and hyphens, e.g. "ai-my-agent". Mass Dynamics marks these "Created by AI".
+AiCreatedVia = Annotated[
+    str,
+    StringConstraints(pattern=r"^ai-[a-z0-9]+(-[a-z0-9]+)*$", max_length=100),
+]
+
+# How an upload was created: "api" (what client.uploads.create sends when it's not set), or an
+# AI agent's AiCreatedVia.
+CreatedVia = Union[Literal["api"], AiCreatedVia]
 
 
 class Status(StrEnum):
@@ -57,6 +72,9 @@ class Upload:
     status: Optional[Status] = None
     intensity_dataset: Optional[Dataset] = None
     tags: Optional[List[str]] = None
+    # How the upload was created, checked when the Upload is built; client.uploads.create sends
+    # "api" when this is None. Set it to "ai-<agent name>" when an AI agent creates the upload.
+    created_via: Optional[CreatedVia] = None
 
     def __str__(self) -> str:
         lines = [f"Upload: {self.name}"]
@@ -79,6 +97,8 @@ class Upload:
             lines.append(f"Files: {len(self.filenames)} files")
         if self.tags:
             lines.append(f"Tags: {', '.join(self.tags)}")
+        if self.created_via:
+            lines.append(f"Created Via: {self.created_via}")
         if self.experiment_design:
             lines.append("Experiment Design:")
             lines.append(str(self.experiment_design))
@@ -129,4 +149,5 @@ class Upload:
                 else None
             ),
             tags=data.get("tags"),
+            created_via=data.get("created_via"),
         )

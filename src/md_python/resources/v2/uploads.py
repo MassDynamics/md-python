@@ -8,7 +8,7 @@ import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ...models import ExperimentDesign, SampleMetadata, Upload
-from ...models.upload import Source, Status
+from ...models.upload import CREATED_VIA_API, Source, Status
 from ...uploads import Uploads as FileUploader
 
 if TYPE_CHECKING:
@@ -96,6 +96,8 @@ class Uploads:
             "source": upload.source,
             "filenames": upload.filenames,
             "sample_metadata": upload.sample_metadata.data,
+            # Upload's CreatedVia type has already checked it
+            "created_via": upload.created_via or CREATED_VIA_API,
         }
 
         if upload.description is not None:

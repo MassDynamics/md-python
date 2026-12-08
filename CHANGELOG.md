@@ -5,6 +5,11 @@ All notable changes to `md-python` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project loosely adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.1]
+
+- `Upload` now has optional `created_via`, saying how the upload was created. `client.uploads.create` sends it, defaulting to `"api"`. Set it to `"ai-<agent name>"` (lowercase letters, digits and hyphens, e.g. `"ai-my-agent"`) when an AI agent creates the upload, so Mass Dynamics marks it "Created by AI". The field is typed `CreatedVia` (`Literal["api"]` or `AiCreatedVia`, both exported from `md_python.models`), so anything else raises a pydantic `ValidationError` when the `Upload` is built.
+
+
 ## [0.5.0]
 
 - `client.uploads.run_upload_agent` supports the asynchronous upload agent API: completing the upload now returns 202 and the client polls `GET /uploads/upload_agent_run/:id` (202 while queued or running, 200 with the result) until the run finishes. `timeout` is now the total seconds to wait (default 1 hour, raises `TimeoutError`) and a new `poll_s` sets the polling interval (default 15 seconds).
